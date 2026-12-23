@@ -1,0 +1,38 @@
+name: Deploy Azure App Service
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build and test
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B clean verify
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy using pom.xml
+        run: ./mvnw -B azure-webapp:deploy
+      - name: Check deployed date endpoint
+        shell: bash
+        run: |
+          host=$(az webapp show --resource-group DefaultResourceGroup-USW3 --name gs-rest-service-api-westus --query defaultHostName -o tsv)
+          test -n "$host"
+          curl --fail --silent --show-error --retry 6 --retry-delay 10 --retry-connrefused "https://$host/date" | python3 -c 'import json, sys; from datetime import date; date.fromisoformat(json.load(sys.stdin)["date"])'
+
