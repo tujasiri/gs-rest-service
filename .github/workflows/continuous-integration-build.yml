@@ -26,7 +26,7 @@ jobs:
 
       - name: Build Initial with Maven
         working-directory: ./initial
-        run: 
+        run: |
           chmod +x ./mvnw
           ./mvnw --batch-mode clean package
       - name: Build Initial with Gradle
